@@ -410,10 +410,15 @@ function assertCanSeeTheUserOverview()
 
 function assertCanBanUsers()
 {
-    $user = User::factory()->create(['name' => 'Freek Murze']);
+    $user = User::factory()->create(['name' => 'Freek <img src=x onerror="alert(1)"> & Murze']);
 
-    test()->put('/admin/users/'.$user->username().'/ban', ['reason' => 'A good reason', 'delete_threads' => false])
+    $response = test()->put('/admin/users/'.$user->username().'/ban', ['reason' => 'A good reason', 'delete_threads' => false])
         ->assertRedirect('/user/'.$user->username());
+
+    test()->followRedirects($response)
+        ->assertOk()
+        ->assertSee($user->name().' was banned!')
+        ->assertDontSee($user->name(), false);
 
     test()->assertDatabaseMissing('users', ['id' => $user->id(), 'banned_at' => null]);
     test()->assertDatabaseHas('users', ['id' => $user->id(), 'banned_reason' => 'A good reason']);
@@ -433,10 +438,15 @@ function assertCanBanUsersAndDeleteThreads()
 
 function assertCanUnbanUsers()
 {
-    $user = User::factory()->create(['name' => 'Freek Murze', 'banned_at' => Carbon::now()]);
+    $user = User::factory()->create(['name' => 'Freek <img src=x onerror="alert(1)"> & Murze', 'banned_at' => Carbon::now()]);
 
-    test()->put('/admin/users/'.$user->username().'/unban')
+    $response = test()->put('/admin/users/'.$user->username().'/unban')
         ->assertRedirect('/user/'.$user->username());
+
+    test()->followRedirects($response)
+        ->assertOk()
+        ->assertSee($user->name().' was unbanned!')
+        ->assertDontSee($user->name(), false);
 
     test()->assertDatabaseHas('users', ['id' => $user->id(), 'banned_at' => null, 'banned_reason' => null]);
 }
