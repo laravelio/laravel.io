@@ -7,7 +7,9 @@ use App\Models\Thread;
 use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\Testing\TestAction;
+use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -38,6 +40,44 @@ test('moderators can see the users overview', function () {
     $this->loginAsModerator();
 
     assertCanSeeTheUserOverview();
+});
+
+test('banned moderators cannot read submitted articles using an existing session', function () {
+    $moderator = $this->createUser(['type' => User::MODERATOR]);
+    $article = Article::factory()->create([
+        'title' => 'Private pending review article',
+        'submitted_at' => now(),
+    ]);
+
+    $this->withSession([Auth::guard('web')->getName() => $moderator->id()])
+        ->get('/admin/articles')
+        ->assertOk()
+        ->assertSee($article->title());
+    $moderatorSession = session()->all();
+
+    $this->loginAsAdmin(['username' => 'administrator', 'email' => 'admin@example.com']);
+    $this->put('/admin/users/'.$moderator->username().'/ban', [
+        'reason' => 'Staff access revoked',
+        'delete_threads' => false,
+    ])->assertRedirect();
+    expect($moderator->fresh()->isBanned())->toBeTrue();
+
+    $this->app['auth']->forgetGuards();
+    $this->withSession($moderatorSession)
+        ->get('/admin/articles')
+        ->assertForbidden()
+        ->assertDontSee($article->title());
+});
+
+test('banned moderators cannot sign in to the admin panel', function () {
+    $moderator = $this->createUser(['type' => User::MODERATOR, 'banned_at' => now()]);
+
+    livewire(Login::class)
+        ->fillForm(['email' => $moderator->emailAddress(), 'password' => 'password'])
+        ->call('authenticate')
+        ->assertHasFormErrors(['email']);
+
+    $this->assertGuest();
 });
 
 test('admins can ban a user', function () {
