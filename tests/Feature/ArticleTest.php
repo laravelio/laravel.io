@@ -149,6 +149,35 @@ test('guests can view an article', function () {
         ->assertSee($article->title());
 });
 
+test('unpublished articles do not have public social images', function (string $state, string $viewer) {
+    $article = Article::factory()->create(match ($state) {
+        'draft' => [],
+        'pending' => ['submitted_at' => now()],
+        'declined' => ['submitted_at' => now(), 'approved_at' => now(), 'declined_at' => now()],
+    });
+
+    match ($viewer) {
+        'guest' => null,
+        'owner' => $this->loginAs($article->author()),
+        'moderator' => $this->loginAsModerator(),
+        'admin' => $this->loginAsAdmin(),
+    };
+
+    $this->get(route('articles.show', $article->slug()))->assertStatus($viewer === 'guest' ? 404 : 200);
+    $this->get(route('articles.image', $article->slug()))->assertNotFound();
+})->with(['draft', 'pending', 'declined'])->with(['guest', 'owner', 'moderator', 'admin']);
+
+test('published articles have publicly cacheable social images', function () {
+    $article = Article::factory()->create(['submitted_at' => now(), 'approved_at' => now()]);
+
+    $response = $this->get(route('articles.image', $article->slug()))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/png')
+        ->assertHeader('Cache-Control', 'max-age=86400, public');
+
+    expect(getimagesizefromstring($response->getContent())[2])->toBe(IMAGETYPE_PNG);
+});
+
 test('article like events do not expose private author or liker data to guests', function () {
     $author = User::factory()->create(['email' => 'private-author@example.com', 'banned_reason' => 'Private author note']);
     $liker = User::factory()->create(['email' => 'private-liker@example.com', 'banned_reason' => 'Private liker note']);
