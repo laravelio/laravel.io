@@ -350,6 +350,14 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
         return $this->hasMany(Article::class, 'author_id');
     }
 
+    public function deleteArticles()
+    {
+        // Delete each article individually so Scout removes it from the search index.
+        foreach ($this->articles()->get() as $article) {
+            $article->delete();
+        }
+    }
+
     public function latestArticles(int $amount = 10)
     {
         return $this->articles()->approved()->latest()->limit($amount)->get();
@@ -384,6 +392,7 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     {
         $this->deleteThreads();
         $this->deleteReplies();
+        $this->deleteArticles();
 
         parent::delete();
     }
