@@ -31,6 +31,15 @@ window.searchConfig = () => {
 
             if (this.searchVisible) this.$nextTick(() => this.$refs.search.focus());
         },
+        highlight(value) {
+            // Escape indexed content, preserving only Algolia's default highlight tags.
+            return value
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('&lt;em&gt;', '<em>')
+                .replaceAll('&lt;/em&gt;', '</em>');
+        },
         search: async function () {
             // If the input is empty, return no results.
             if (this.searchQuery.length === 0) {

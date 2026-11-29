@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "test": "node --experimental-vm-modules --test tests/JavaScript/*.test.js"
     },
     "devDependencies": {
         "@tailwindcss/aspect-ratio": "^0.4.2",
