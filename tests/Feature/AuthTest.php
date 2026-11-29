@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -213,14 +214,27 @@ test('users can logout', function () {
     assertLoggedOut();
 });
 
-test('users can request a password reset link', function () {
-    $this->createUser();
+test('users can request a password reset link', function (string $requestOrigin, string $applicationUrl, string $expectedRoot) {
+    config(['app.url' => $applicationUrl]);
+    Notification::fake();
+    $user = $this->createUser(['email' => 'john+reset@example.com']);
 
-    $this->post('password/email', [
-        'email' => 'john@example.com',
+    $this->post($requestOrigin.'/password/email', [
+        'email' => $user->email,
     ])
         ->assertSessionHas('status', 'We have emailed your password reset link.');
-});
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, $expectedRoot) {
+        expect($notification->toMail($user)->actionUrl)
+            ->toBe($expectedRoot.'/password/reset/'.$notification->token.'?email=john%2Breset%40example.com');
+
+        return true;
+    });
+})->with([
+    'canonical request' => ['https://canonical.example.test', 'https://canonical.example.test', 'https://canonical.example.test'],
+    'untrusted request origin' => ['http://untrusted.example.test:8080', 'https://canonical.example.test', 'https://canonical.example.test'],
+    'configured path and port' => ['http://untrusted.example.test:8080', 'https://canonical.example.test:8443/community/', 'https://canonical.example.test:8443/community'],
+]);
 
 test('users can reset their password', function () {
     $user = $this->createUser();

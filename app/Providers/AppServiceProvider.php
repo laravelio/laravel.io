@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\SlowQueryLogged;
 use App\Observers\UserObserver;
 use App\Policies\NotificationPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -44,6 +45,11 @@ class AppServiceProvider extends ServiceProvider
         $this->bootEvent();
         $this->bootRoute();
         $this->bootPolicies();
+
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim(config('app.url'), '/').route('password.reset', [
+            'token' => $token,
+            'email' => $user->getEmailForPasswordReset(),
+        ], false));
     }
 
     private function bootEloquentMorphs()
