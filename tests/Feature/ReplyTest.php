@@ -30,6 +30,39 @@ test('users can add a reply to a thread', function () {
         ->assertSessionHas('success', 'Reply successfully added!');
 });
 
+test('only staff can reply to locked threads', function (int $type, bool $ownsThread) {
+    $user = $this->login(['type' => $type]);
+    $moderator = User::factory()->moderator()->create();
+    $thread = Thread::factory()->create([
+        'author_id' => $ownsThread ? $user->id() : $moderator->id(),
+        'created_at' => now(),
+        'locked_at' => now(),
+        'locked_by' => $moderator->id(),
+    ]);
+
+    $response = $this->post('/replies', [
+        'body' => 'A reply to a locked thread',
+        'replyable_id' => $thread->id(),
+        'replyable_type' => Thread::TABLE,
+    ]);
+
+    $reply = ['author_id' => $user->id(), 'replyable_id' => $thread->id(), 'replyable_type' => Thread::TABLE, 'body' => 'A reply to a locked thread'];
+
+    if ($type === User::DEFAULT) {
+        $this->assertDatabaseMissing('replies', $reply);
+        $response->assertForbidden();
+    } else {
+        $response->assertRedirect(route('thread', $thread->slug()))
+            ->assertSessionHas('success', 'Reply successfully added!');
+        $this->assertDatabaseHas('replies', $reply);
+    }
+})->with([
+    'regular member' => [User::DEFAULT, false],
+    'thread owner' => [User::DEFAULT, true],
+    'moderator' => [User::MODERATOR, false],
+    'admin' => [User::ADMIN, false],
+]);
+
 test('edit reply component is present on the page', function () {
     $user = $this->createUser();
     $thread = Thread::factory()->create(['slug' => 'the-first-thread']);
