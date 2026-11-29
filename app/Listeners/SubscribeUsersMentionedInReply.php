@@ -12,6 +12,10 @@ final class SubscribeUsersMentionedInReply
     public function handle(ReplyWasCreated $event): void
     {
         $event->reply->mentionedUsers()->each(function ($user) use ($event) {
+            if ($user->hasBlocked($event->reply->author())) {
+                return;
+            }
+
             $replyAble = $event->reply->mentionedIn();
 
             if ($replyAble instanceof Thread && ! $replyAble->hasSubscriber($user)) {

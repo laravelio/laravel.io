@@ -5,6 +5,7 @@ use App\Jobs\CreateThread;
 use App\Models\Subscription;
 use App\Models\Thread;
 use App\Models\User;
+use App\Notifications\MentionNotification;
 use App\Notifications\NewReplyNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -113,31 +114,58 @@ test('users can unsubscribe through a token link', function () {
     $this->assertDatabaseMissing('subscriptions', ['uuid' => $subscription->uuid()]);
 });
 
-test('users are subscribed to a thread when mentioned', function () {
-    $user = User::factory()->create(['username' => 'janedoe', 'email' => 'janedoe@example.com']);
-
-    $this->login();
-
-    $this->post('/forum/create-thread', [
-        'subject' => 'How to work with Eloquent?',
-        'body' => 'Hey @janedoe',
-        'tags' => [],
+test('mention subscriptions respect the recipient block list', function (string $source, string $blockDirection) {
+    Notification::fake();
+    $sender = $this->createUser();
+    $recipient = User::factory()->create([
+        'username' => 'recipient',
+        'allowed_notifications' => ['mention', 'reply'],
     ]);
 
-    $this->assertDatabaseHas('subscriptions', ['user_id' => $user->id()]);
-});
+    if ($blockDirection === 'recipient blocks sender') {
+        $this->loginAs($recipient);
+        $this->put('/users/'.$sender->username().'/block')->assertRedirect();
+    } elseif ($blockDirection === 'sender blocks recipient') {
+        $this->loginAs($sender);
+        $this->put('/users/'.$recipient->username().'/block')->assertRedirect();
+    }
 
-test('users are subscribed to a thread when mentioned in a reply', function () {
-    $user = User::factory()->create(['username' => 'janedoe', 'email' => 'janedoe@example.com']);
-    $thread = Thread::factory()->create(['subject' => 'The first thread', 'slug' => 'the-first-thread']);
+    $this->loginAs($sender);
 
-    $this->login();
+    if ($source === 'thread') {
+        $this->post('/forum/create-thread', [
+            'subject' => 'How to work with Eloquent?',
+            'body' => 'Hey @recipient',
+            'tags' => [],
+        ])->assertRedirect();
+        $thread = Thread::where('author_id', $sender->id())->sole();
+    } else {
+        $thread = Thread::factory()->create();
+        $this->post('/replies', [
+            'body' => 'Hey @recipient',
+            'replyable_id' => $thread->id(),
+            'replyable_type' => Thread::TABLE,
+        ])->assertRedirect();
+    }
 
+    if ($blockDirection === 'recipient blocks sender') {
+        Notification::assertNotSentTo($recipient, MentionNotification::class);
+    } else {
+        Notification::assertSentTo($recipient, MentionNotification::class);
+    }
+
+    // A separate request must not turn a suppressed mention into a reply notification.
     $this->post('/replies', [
-        'body' => 'Hey @janedoe',
-        'replyable_id' => $thread->id,
+        'body' => 'A later follow-up without a mention.',
+        'replyable_id' => $thread->id(),
         'replyable_type' => Thread::TABLE,
-    ]);
+    ])->assertRedirect();
 
-    $this->assertDatabaseHas('subscriptions', ['user_id' => $user->id()]);
-});
+    if ($blockDirection === 'recipient blocks sender') {
+        Notification::assertNotSentTo($recipient, NewReplyNotification::class);
+        expect($thread->hasSubscriber($recipient))->toBeFalse();
+    } else {
+        Notification::assertSentTo($recipient, NewReplyNotification::class);
+        expect($thread->hasSubscriber($recipient))->toBeTrue();
+    }
+})->with(['thread', 'reply'])->with(['no block', 'recipient blocks sender', 'sender blocks recipient']);
