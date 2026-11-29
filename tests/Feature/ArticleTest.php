@@ -2,6 +2,7 @@
 
 use App\Events\ArticleWasSubmittedForApproval;
 use App\Jobs\SyncArticleImage;
+use App\Livewire\LikeArticle;
 use App\Models\Article;
 use App\Models\Tag;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -145,6 +147,41 @@ test('guests can view an article', function () {
 
     $this->get('/articles/my-first-article')
         ->assertSee($article->title());
+});
+
+test('article like events do not expose private author or liker data to guests', function () {
+    $author = User::factory()->create(['email' => 'private-author@example.com', 'banned_reason' => 'Private author note']);
+    $liker = User::factory()->create(['email' => 'private-liker@example.com', 'banned_reason' => 'Private liker note']);
+    $article = Article::factory()->create(['author_id' => $author->id(), 'submitted_at' => now(), 'approved_at' => now()]);
+    $article->likedBy($liker);
+
+    Livewire::test(LikeArticle::class, ['article' => $article->fresh()])
+        ->dispatch('likeToggled')
+        ->assertSuccessful()
+        ->assertJsonMissing(['email' => $author->emailAddress()])
+        ->assertJsonMissing(['email' => $liker->emailAddress()])
+        ->assertJsonMissing(['banned_reason' => 'Private author note'])
+        ->assertJsonMissing(['banned_reason' => 'Private liker note'])
+        ->assertReturned(null);
+});
+
+test('article like controls stay in sync after liking and unliking', function () {
+    $user = $this->login();
+    $article = Article::factory()->create(['submitted_at' => now(), 'approved_at' => now()]);
+    $article->likedBy(User::factory()->create());
+
+    $sidebar = Livewire::test(LikeArticle::class, ['article' => $article->fresh()])
+        ->assertSeeText('1');
+    $inline = Livewire::test(LikeArticle::class, ['article' => $article->fresh(), 'isSidebar' => false])
+        ->assertSeeText('1');
+
+    $sidebar->call('toggleLike')->assertDispatched('likeToggled')->assertSeeText('2');
+    expect($article->fresh()->isLikedBy($user))->toBeTrue();
+    $inline->dispatch('likeToggled')->assertSeeText('2');
+
+    $sidebar->call('toggleLike')->assertDispatched('likeToggled')->assertSeeText('1');
+    expect($article->fresh()->isLikedBy($user))->toBeFalse();
+    $inline->dispatch('likeToggled')->assertSeeText('1');
 });
 
 test('stored article scripts are escaped for readers and reviewing admins', function (bool $review) {
