@@ -54,6 +54,46 @@ test('participants are prioritised over users', function () {
         ->assertSeeInOrder(['joedixon', 'janedoe']);
 });
 
+test('editor mention payloads only contain public user fields', function (?string $query) {
+    $this->login();
+
+    $participant = User::factory()->create([
+        'name' => 'Alice Participant',
+        'username' => 'alice',
+        'email' => 'private-participant@example.com',
+        'banned_reason' => 'Private participant note',
+    ]);
+    $match = User::factory()->create([
+        'name' => 'Alicia Match',
+        'username' => 'alicia',
+        'email' => 'private-match@example.com',
+        'banned_reason' => 'Private match note',
+    ]);
+    $publicParticipant = ['id' => $participant->id(), 'name' => 'Alice Participant', 'username' => 'alice'];
+    $publicMatch = ['id' => $match->id(), 'name' => 'Alicia Match', 'username' => 'alicia'];
+
+    $editor = Livewire::test(Editor::class, ['participants' => $participant->newCollection([$participant]), 'hasMentions' => true]);
+    $expectedUsers = [];
+
+    if ($query !== null) {
+        $expectedUsers = $query === '' ? [$publicParticipant] : [$publicParticipant, $publicMatch];
+        $editor->call('getUsers', $query)
+            ->assertReturned(fn ($users) => array_values($users) === $expectedUsers)
+            ->assertJsonMissing(['email' => 'private-participant@example.com'])
+            ->assertJsonMissing(['email' => 'private-match@example.com']);
+    }
+
+    $editor->assertSnapshotSet('participants', [$publicParticipant])
+        ->assertSnapshotSet('users', fn ($users) => array_values($users) === $expectedUsers);
+
+    expect(json_encode($editor->snapshot))->not->toContain(
+        'private-participant@example.com',
+        'private-match@example.com',
+        'Private participant note',
+        'Private match note',
+    );
+})->with(['initial snapshot' => [null], 'participants' => [''], 'search' => ['ali']]);
+
 test('users are not queried when hasMentions is turned off', function () {
     $users = User::factory()
         ->count(2)

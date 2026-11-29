@@ -37,7 +37,9 @@ class Editor extends Component
 
     public function mount(?EloquentCollection $participants = null)
     {
-        $this->participants = $participants ? $participants->toArray() : [];
+        $this->participants = $participants
+            ? $participants->map(fn (User $user) => $user->only(['id', 'name', 'username']))->toArray()
+            : [];
     }
 
     public function render()
@@ -58,7 +60,7 @@ class Editor extends Component
         }
 
         $query = Str::after($query, '@');
-        $users = User::where('username', 'like', "{$query}%")->take(5)->get();
+        $users = User::where('username', 'like', "{$query}%")->take(5)->get(['id', 'name', 'username']);
 
         if (count($this->participants) > 0) {
             $users = collect($this->participants)->filter(function ($participant) use ($query) {
