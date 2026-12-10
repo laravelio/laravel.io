@@ -21,6 +21,17 @@ class MarkdownServiceProvider extends ServiceProvider
                 'html_input' => 'escape',
                 'max_nesting_level' => 10,
                 'allow_unsafe_links' => false,
+                'table' => [
+                    'wrap' => [
+                        'enabled' => true,
+                        'attributes' => [
+                            'class' => 'overflow-x-auto',
+                            'tabindex' => '0',
+                            'role' => 'region',
+                            'aria-label' => 'Table',
+                        ],
+                    ],
+                ],
                 'mentions' => [
                     'username' => [
                         'prefix' => '@',

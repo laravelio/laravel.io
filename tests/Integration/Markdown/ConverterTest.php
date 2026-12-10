@@ -21,6 +21,21 @@ it('does not render mentions when the block starts with HTML', function () {
     expect($html)->toBe('&lt;form&gt;&lt;/form&gt; Hello @johndoe'.PHP_EOL);
 });
 
+it('renders a Markdown table inside a focusable scroll region', function () {
+    $html = md_to_html(<<<'MARKDOWN'
+| Configuration | Default |
+| --- | --- |
+| `maximum_challenge_body_bytes` | 65536 |
+MARKDOWN);
+
+    $document = new DOMDocument;
+    $document->loadHTML($html);
+    $xpath = new DOMXPath($document);
+
+    expect($xpath->evaluate('string(//div[@role="region"][@tabindex="0"]/table/tbody/tr/td[2])'))
+        ->toBe('65536');
+});
+
 it('renders fixed provider iframes directly from URLs', function (string $url, ?string $src) {
     $html = md_to_html($url);
 
