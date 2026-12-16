@@ -116,6 +116,15 @@ return [
             'key' => env('JINA_API_KEY'),
         ],
 
+        'laravel-cloud' => [
+            'driver' => 'laravel-cloud',
+            'key' => env('LARAVEL_CLOUD_MODEL_GATEWAY_API_KEY'),
+            'url' => env('LARAVEL_CLOUD_MODEL_GATEWAY_URL', 'https://gateway.laravel.cloud'),
+            'models' => [
+                'text' => ['default' => (string) env('LARAVEL_CLOUD_MODEL_GATEWAY_MODEL')],
+            ],
+        ],
+
         'mistral' => [
             'driver' => 'mistral',
             'key' => env('MISTRAL_API_KEY'),

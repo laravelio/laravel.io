@@ -15,7 +15,7 @@ return [
     ],
 
     'moderation' => [
-        'provider' => env('AI_MODERATION_PROVIDER', 'openai'),
+        'provider' => env('AI_MODERATION_PROVIDER', 'laravel-cloud'),
         'model' => env('AI_MODERATION_MODEL') ?: null,
         'timeout' => 30,
     ],
