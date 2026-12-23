@@ -1,6 +1,5 @@
 <?php
 
-use App\Ai\Agents\ArticleReviewer;
 use App\Events\ArticleWasSubmittedForApproval;
 use App\Jobs\CreateArticle;
 use App\Jobs\UpdateArticle;
@@ -9,14 +8,19 @@ use App\Notifications\ArticleSubmitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
-use Laravel\Ai\Prompts\AgentPrompt;
+use Laravel\Ai\Classification;
+use Laravel\Ai\Prompts\ClassificationPrompt;
+use Laravel\Ai\Responses\ClassificationResponse;
+use Laravel\Ai\Responses\Data\BooleanAnswer;
+use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
-test('submitted articles are reviewed before notifying the human reviewer', function (string $submission, bool $suitable) {
+test('submitted articles are reviewed before notifying the human reviewer', function (string $submission, float $probability, bool $declined) {
     Notification::fake();
-    ArticleReviewer::fake([['is_suitable' => $suitable]])->preventStrayPrompts();
+    Classification::fake([['unsuitable' => new BooleanAnswer($probability)]])->preventStrayClassifications();
     $author = $this->createUser();
     $uuid = Str::uuid();
 
@@ -28,32 +32,31 @@ test('submitted articles are reviewed before notifying the human reviewer', func
         $this->dispatch(new UpdateArticle($article, 'Title', 'Body', true));
     }
 
-    expect($article->fresh()->isDeclined())->toBe(! $suitable)
-        ->and($article->fresh()->isAwaitingApproval())->toBe($suitable)
+    expect($article->fresh()->isDeclined())->toBe($declined)
+        ->and($article->fresh()->isAwaitingApproval())->toBe(! $declined)
         ->and($article->fresh()->isPublished())->toBeFalse()
         ->and($author->fresh()->isBanned())->toBeFalse();
 
-    ArticleReviewer::assertPromptedTimes(1);
+    Classification::assertClassified(fn (ClassificationPrompt $prompt) => $prompt->asks('unsuitable'));
 
-    if ($suitable) {
-        Notification::assertSentOnDemand(ArticleSubmitted::class);
-    } else {
+    if ($declined) {
         Notification::assertNothingSent();
+    } else {
+        Notification::assertSentOnDemand(ArticleSubmitted::class);
     }
-})->with(['new article', 'draft submission'])->with([true, false]);
+})->with(['new article', 'draft submission'])->with([
+    'suitable' => [0.01, false],
+    'below threshold' => [0.989, false],
+    'at threshold' => [0.99, true],
+]);
 
 test('failed AI reviews fall back to human review', function (string $failure) {
     Notification::fake();
-    ArticleReviewer::fake(function () use ($failure) {
-        if ($failure === 'unavailable') {
-            throw new RuntimeException('Provider unavailable');
-        }
-
-        return match ($failure) {
-            'invalid verdict' => ['is_suitable' => 'false'],
-            'missing verdict' => [],
-        };
-    })->preventStrayPrompts();
+    Classification::fake(fn () => match ($failure) {
+        'unavailable' => throw new RuntimeException('Provider unavailable'),
+        'invalid verdict' => ['unsuitable' => new BooleanAnswer(1.1)],
+        'missing verdict' => new ClassificationResponse([], new TextUsage, new Meta),
+    })->preventStrayClassifications();
     $article = Article::factory()->create(['submitted_at' => now()]);
 
     event(new ArticleWasSubmittedForApproval($article));
@@ -84,7 +87,7 @@ test('the reviewer receives the full submission and only published nonsponsored 
 
     event(new ArticleWasSubmittedForApproval($article));
 
-    ArticleReviewer::assertPrompted(fn (AgentPrompt $prompt) => json_decode($prompt->prompt, true) === [
+    Classification::assertClassified(fn (ClassificationPrompt $prompt) => $prompt->state === [
         'title' => $article->title(),
         'body' => $article->body(),
         'published_examples' => [['title' => $example->title(), 'excerpt' => $example->excerpt(1000)]],
@@ -101,7 +104,7 @@ test('drafts and articles no longer awaiting approval are not reviewed or announ
 
     event(new ArticleWasSubmittedForApproval($article));
 
-    ArticleReviewer::assertNeverPrompted();
+    Classification::assertNothingClassified();
     Notification::assertNothingSent();
 })->with(['draft', 'approved', 'declined']);
 
@@ -112,7 +115,7 @@ test('saving drafts and verified author publishing keep their existing flows', f
 
     $this->dispatch(new CreateArticle($uuid, 'Title', 'Body', $author, $verified));
 
-    ArticleReviewer::assertNeverPrompted();
+    Classification::assertNothingClassified();
     expect(Article::findByUuidOrFail($uuid)->isPublished())->toBe($verified);
     Notification::assertNothingSent();
 })->with([true, false]);

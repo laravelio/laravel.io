@@ -2,9 +2,9 @@
 
 namespace Tests;
 
-use App\Ai\Agents\ArticleReviewer;
-use App\Ai\Agents\SpamModerator;
 use Illuminate\Foundation\Testing\TestCase as IlluminateTestCase;
+use Laravel\Ai\Classification;
+use Laravel\Ai\Responses\Data\BooleanAnswer;
 
 class TestCase extends IlluminateTestCase
 {
@@ -15,8 +15,10 @@ class TestCase extends IlluminateTestCase
     {
         parent::setUp();
 
-        SpamModerator::fake(fn () => ['is_spam' => false])->preventStrayPrompts();
-        ArticleReviewer::fake(fn () => ['is_suitable' => true])->preventStrayPrompts();
+        Classification::fake(fn () => [
+            'spam' => new BooleanAnswer(0),
+            'unsuitable' => new BooleanAnswer(0),
+        ])->preventStrayClassifications();
     }
 
     protected function dispatch($job): void

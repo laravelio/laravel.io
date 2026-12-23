@@ -18,7 +18,7 @@
         "innocenzi/bluesky-notification-channel": "^0.2.0",
         "intervention/image": "^4.4.0",
         "laravel-notification-channels/telegram": "^8.0.0",
-        "laravel/ai": "^1.5",
+        "laravel/ai": "^1.7",
         "laravel/framework": "^13.38.0",
         "laravel/nightwatch": "^1.30.4",
         "laravel/sanctum": "^4.3.3",
