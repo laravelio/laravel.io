@@ -19,6 +19,7 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 use Laravel\Scout\Searchable;
 
@@ -61,6 +62,8 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
         'type',
         'remember_token',
         'bio',
+        'hero_image_path',
+        'profile_picture_path',
         'banned_reason',
         'github_has_identicon',
     ];
@@ -79,7 +82,6 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     {
         return [
             'allowed_notifications' => 'array',
-            'author_verified_at' => 'datetime',
             'github_has_identicon' => 'boolean',
         ];
     }
@@ -142,6 +144,48 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     public function website(): ?string
     {
         return $this->website;
+    }
+
+    public function heroImagePath(): ?string
+    {
+        return $this->hero_image_path;
+    }
+
+    public function hasHeroImage(): bool
+    {
+        return ! empty($this->heroImagePath());
+    }
+
+    public function heroImageUrl(): string
+    {
+        if (! $this->hasHeroImage()) {
+            return asset('images/default-background.svg');
+        }
+
+        return Storage::disk('public')->url($this->heroImagePath());
+    }
+
+    public function profilePicturePath(): ?string
+    {
+        return $this->profile_picture_path;
+    }
+
+    public function hasProfilePicture(): bool
+    {
+        return ! empty($this->profilePicturePath());
+    }
+
+    public function avatarUrl(): string
+    {
+        if ($this->hasProfilePicture()) {
+            return Storage::disk('public')->url($this->profilePicturePath());
+        }
+
+        if ($this->githubId() && ! $this->hasGitHubIdenticon()) {
+            return sprintf('https://avatars.githubusercontent.com/u/%s', $this->githubId());
+        }
+
+        return asset('images/laravelio-icon-gray.svg');
     }
 
     public function hasTwitterAccount(): bool
@@ -305,6 +349,14 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
         return $this->hasMany(Article::class, 'author_id');
     }
 
+    public function deleteArticles()
+    {
+        // Delete each article individually so Scout removes it from the search index.
+        foreach ($this->articles()->get() as $article) {
+            $article->delete();
+        }
+    }
+
     public function latestArticles(int $amount = 10)
     {
         return $this->articles()->approved()->latest()->limit($amount)->get();
@@ -339,30 +391,29 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     {
         $this->deleteThreads();
         $this->deleteReplies();
+        $this->deleteArticles();
 
         parent::delete();
     }
 
-    public function isVerifiedAuthor(): bool
+    public function canPublishWithoutApproval(): bool
     {
-        return ! is_null($this->author_verified_at) || $this->isAdmin();
+        return $this->isAdmin() || $this->articles()->published()->count() >= 3;
     }
 
-    public function canVerifiedAuthorPublishMoreArticlesToday(): bool
+    public function canPublishWithoutApprovalToday(): bool
     {
         if ($this->isAdmin()) {
             return true;
         }
 
-        if (! $this->isVerifiedAuthor()) {
+        if (! $this->canPublishWithoutApproval()) {
             return false;
         }
 
-        $publishedTodayCount = $this->articles()
+        return $this->articles()
             ->whereDate('submitted_at', today())
-            ->count();
-
-        return $publishedTodayCount < 2;
+            ->count() < 2;
     }
 
     public function countSolutions(): int
@@ -444,7 +495,12 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
 
     public function scopeWithAvatar(Builder $query)
     {
-        return $query->where('github_has_identicon', false)->whereNotNull('github_id');
+        return $query->where(function (Builder $query) {
+            $query->whereNotNull('profile_picture_path')
+                ->orWhere(function (Builder $query) {
+                    $query->where('github_has_identicon', false)->whereNotNull('github_id');
+                });
+        });
     }
 
     public function scopeNotBanned(Builder $query)

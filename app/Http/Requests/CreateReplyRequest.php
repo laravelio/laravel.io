@@ -29,6 +29,15 @@ class CreateReplyRequest extends Request
             'Last activity is too old',
         );
 
+        abort_if(
+            $replyable instanceof Thread
+                && $replyable->isLocked()
+                && ! $this->author()->isModerator()
+                && ! $this->author()->isAdmin(),
+            403,
+            'This thread is locked',
+        );
+
         return $replyable;
     }
 

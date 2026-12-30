@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -9,10 +10,53 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
+use Spatie\LoginLink\Exceptions\NotAllowedInCurrentEnvironment;
 use Tests\TestCase;
 
 uses(TestCase::class);
 uses(RefreshDatabase::class);
+
+test('developer login links are only shown locally', function (string $environment) {
+    $this->app->instance('env', $environment);
+
+    $response = $this->get('/login')->assertOk();
+
+    if ($environment === 'local') {
+        $response->assertSee('Sign in as admin')
+            ->assertSee('Sign in as regular user');
+    } else {
+        $response->assertDontSee('Sign in as admin')
+            ->assertDontSee('Sign in as regular user');
+    }
+})->with(['local', 'testing', 'staging', 'production']);
+
+test('developer login can authenticate local users on Herd', function (string $email) {
+    $this->app->instance('env', 'local');
+    $user = $this->createUser(['email' => $email]);
+
+    $this->withSession(['_token' => 'developer-login-token'])
+        ->post('http://laravel.io.test/laravel-login-link-login', [
+            '_token' => 'developer-login-token',
+            'email' => $email,
+        ])
+        ->assertRedirect();
+
+    $this->assertAuthenticatedAs($user);
+})->with(['test@example.com', 'jane@example.com']);
+
+test('developer login is rejected outside the local environment', function (string $environment) {
+    $this->app->instance('env', $environment);
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->withSession(['_token' => 'developer-login-token'])
+        ->post('/laravel-login-link-login', [
+            '_token' => 'developer-login-token',
+            'email' => 'test@example.com',
+        ]))
+        ->toThrow(NotAllowedInCurrentEnvironment::class);
+
+    $this->assertGuest();
+})->with(['testing', 'staging', 'production']);
 
 test('users can register', function () {
     Notification::fake();
@@ -170,14 +214,27 @@ test('users can logout', function () {
     assertLoggedOut();
 });
 
-test('users can request a password reset link', function () {
-    $this->createUser();
+test('users can request a password reset link', function (string $requestOrigin, string $applicationUrl, string $expectedRoot) {
+    config(['app.url' => $applicationUrl]);
+    Notification::fake();
+    $user = $this->createUser(['email' => 'john+reset@example.com']);
 
-    $this->post('password/email', [
-        'email' => 'john@example.com',
+    $this->post($requestOrigin.'/password/email', [
+        'email' => $user->email,
     ])
         ->assertSessionHas('status', 'We have emailed your password reset link.');
-});
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user, $expectedRoot) {
+        expect($notification->toMail($user)->actionUrl)
+            ->toBe($expectedRoot.'/password/reset/'.$notification->token.'?email=john%2Breset%40example.com');
+
+        return true;
+    });
+})->with([
+    'canonical request' => ['https://canonical.example.test', 'https://canonical.example.test', 'https://canonical.example.test'],
+    'untrusted request origin' => ['http://untrusted.example.test:8080', 'https://canonical.example.test', 'https://canonical.example.test'],
+    'configured path and port' => ['http://untrusted.example.test:8080', 'https://canonical.example.test:8443/community/', 'https://canonical.example.test:8443/community'],
+]);
 
 test('users can reset their password', function () {
     $user = $this->createUser();

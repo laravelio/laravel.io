@@ -6,21 +6,15 @@ use App\Models\Article;
 use App\Models\Reply;
 use App\Models\Thread;
 use App\Models\User;
-use App\Notifications\SlowQueryLogged;
 use App\Observers\UserObserver;
 use App\Policies\NotificationPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,11 +32,15 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->bootEloquentMorphs();
         $this->bootMacros();
-        $this->bootSlowQueryLogging();
 
         $this->bootEvent();
         $this->bootRoute();
         $this->bootPolicies();
+
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim(config('app.url'), '/').route('password.reset', [
+            'token' => $token,
+            'email' => $user->getEmailForPasswordReset(),
+        ], false));
     }
 
     private function bootEloquentMorphs()
@@ -58,20 +56,6 @@ class AppServiceProvider extends ServiceProvider
     public function bootMacros()
     {
         require base_path('resources/macros/blade.php');
-    }
-
-    private function bootSlowQueryLogging()
-    {
-        DB::whenQueryingForLongerThan(300000, function (Connection $connection, QueryExecuted $event) {
-            Notification::send(
-                new AnonymousNotifiable,
-                new SlowQueryLogged(
-                    $event->sql,
-                    $event->time,
-                    RequestFacade::url(),
-                ),
-            );
-        });
     }
 
     public function bootEvent(): void

@@ -1,6 +1,6 @@
 <?php
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Jobs\CreateArticle;
 use App\Models\Article;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,5 +43,5 @@ test('we can create an article and submit it for approval', function () {
 
     $this->assertNotNull($article->submittedAt());
 
-    Event::assertDispatched(ArticleWasSubmittedForApproval::class);
+    Event::assertDispatched(ArticleWasSubmitted::class);
 });

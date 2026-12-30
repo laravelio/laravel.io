@@ -21,12 +21,6 @@
                         <x-avatar :user="$article->author()" class="w-6 h-6 rounded-full mr-1" unlinked />
 
                         <span class="text-gray-900">{{ $article->author()->username() }}</span>
-
-                        @if ($article->author()->isVerifiedAuthor())
-                            <span title="This is a verified author">
-                                @svg('heroicon-s-check-badge', 'w-5 h-5 text-lio-500')
-                            </span>
-                        @endif
                     </div>
 
                     <span class="text-gray-700"></span>

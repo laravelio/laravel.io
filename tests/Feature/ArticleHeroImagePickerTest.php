@@ -20,7 +20,7 @@ test('it searches unsplash images', function () {
     Cache::shouldReceive('put')->once()->andReturnTrue();
 
     Http::fake([
-        'api.unsplash.com/search/photos*' => Http::response(fixture('Unsplash/search-photos.json')),
+        'api.unsplash.com/search/photos*' => Http::response(jsonFixture('Unsplash/search-photos.json')),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)
@@ -45,8 +45,8 @@ test('it loads more unsplash images', function () {
     Cache::shouldReceive('put')->twice()->andReturnTrue();
 
     Http::fake([
-        'api.unsplash.com/search/photos?query=coffee&page=1&per_page=12&orientation=landscape&content_filter=high' => Http::response(fixture('Unsplash/search-photos.json')),
-        'api.unsplash.com/search/photos?query=coffee&page=2&per_page=12&orientation=landscape&content_filter=high' => Http::response(fixture('Unsplash/search-photos-page-2.json')),
+        'api.unsplash.com/search/photos?query=coffee&page=1&per_page=12&orientation=landscape&content_filter=high' => Http::response(jsonFixture('Unsplash/search-photos.json')),
+        'api.unsplash.com/search/photos?query=coffee&page=2&per_page=12&orientation=landscape&content_filter=high' => Http::response(jsonFixture('Unsplash/search-photos-page-2.json')),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)
@@ -70,14 +70,14 @@ test('it caches each unsplash search page', function () {
         ->andReturn(
             null,
             null,
-            fixture('Unsplash/search-photos.json'),
-            fixture('Unsplash/search-photos-page-2.json'),
+            jsonFixture('Unsplash/search-photos.json'),
+            jsonFixture('Unsplash/search-photos-page-2.json'),
         );
     Cache::shouldReceive('put')->twice()->andReturnTrue();
 
     Http::fake([
-        'api.unsplash.com/search/photos?query=coffee&page=1&per_page=12&orientation=landscape&content_filter=high' => Http::response(fixture('Unsplash/search-photos.json')),
-        'api.unsplash.com/search/photos?query=coffee&page=2&per_page=12&orientation=landscape&content_filter=high' => Http::response(fixture('Unsplash/search-photos-page-2.json')),
+        'api.unsplash.com/search/photos?query=coffee&page=1&per_page=12&orientation=landscape&content_filter=high' => Http::response(jsonFixture('Unsplash/search-photos.json')),
+        'api.unsplash.com/search/photos?query=coffee&page=2&per_page=12&orientation=landscape&content_filter=high' => Http::response(jsonFixture('Unsplash/search-photos-page-2.json')),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)
@@ -105,11 +105,11 @@ test('it does not search unsplash until the query has three characters', functio
 test('it caches unsplash searches', function () {
     Cache::shouldReceive('get')
         ->twice()
-        ->andReturn(null, fixture('Unsplash/search-photos.json'));
+        ->andReturn(null, jsonFixture('Unsplash/search-photos.json'));
     Cache::shouldReceive('put')->once()->andReturnTrue();
 
     Http::fake([
-        'api.unsplash.com/search/photos*' => Http::response(fixture('Unsplash/search-photos.json')),
+        'api.unsplash.com/search/photos*' => Http::response(jsonFixture('Unsplash/search-photos.json')),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)->set('query', 'coffee');
@@ -146,7 +146,7 @@ test('it selects an unsplash image', function () {
     Cache::shouldReceive('put')->once()->andReturnTrue();
 
     Http::fake([
-        'api.unsplash.com/search/photos*' => Http::response(fixture('Unsplash/search-photos.json')),
+        'api.unsplash.com/search/photos*' => Http::response(jsonFixture('Unsplash/search-photos.json')),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)

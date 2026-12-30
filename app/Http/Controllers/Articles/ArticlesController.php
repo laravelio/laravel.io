@@ -112,7 +112,9 @@ class ArticlesController extends Controller
 
         $article = Article::findByUuidOrFail($uuid);
 
-        if ($article->isNotApproved()) {
+        if ($article->isPublished()) {
+            $this->success('Your article is now live!');
+        } else {
             $this->success(
                 $request->shouldBeSubmitted()
                     ? 'Thank you for submitting, unfortunately we can\'t accept every submission. You\'ll only hear back from us when we accept your article.'
@@ -152,7 +154,9 @@ class ArticlesController extends Controller
 
         $article = $article->fresh();
 
-        if ($wasNotPreviouslySubmitted && $request->shouldBeSubmitted() && $article->isNotApproved()) {
+        if ($wasNotPreviouslySubmitted && $article->isPublished()) {
+            $this->success('Your article is now live!');
+        } elseif ($wasNotPreviouslySubmitted && $request->shouldBeSubmitted() && $article->isNotApproved()) {
             $this->success('Thank you for submitting, unfortunately we can\'t accept every submission. You\'ll only hear back from us when we accept your article.');
         } else {
             $this->success('Article successfully updated!');

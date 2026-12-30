@@ -3,10 +3,9 @@
 namespace App\Filament\Resources\Users\Tables;
 
 use App\Jobs\BanUser;
+use App\Jobs\DeleteUser;
 use App\Jobs\DeleteUserThreads;
 use App\Jobs\UnbanUser;
-use App\Jobs\UnVerifyAuthor;
-use App\Jobs\VerifyAuthor;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use Filament\Actions\Action;
@@ -30,11 +29,11 @@ class UsersTable
             ->defaultSort('created_at', 'desc')
             ->openRecordUrlInNewTab()
             ->columns([
-                ImageColumn::make('github_id')
+                ImageColumn::make('avatar')
                     ->label('Name')
                     ->circular()
                     ->width('0%')
-                    ->defaultImageUrl(fn (?string $state): string => $state ? sprintf('https://avatars.githubusercontent.com/u/%s', $state) : asset('images/laravelio-icon-gray.svg')),
+                    ->state(fn (User $user): string => $user->avatarUrl()),
 
                 TextColumn::make('username')
                     ->label('')
@@ -84,36 +83,6 @@ class UsersTable
                     ->icon('heroicon-s-eye'),
 
                 ActionGroup::make([
-                    Action::make('verify_author')
-                        ->action(function (User $user) {
-                            VerifyAuthor::dispatchSync($user);
-
-                            Notification::make()
-                                ->title($user->name.' is now a verified author.')
-                                ->success()
-                                ->send();
-                        })
-                        ->openUrlInNewTab()
-                        ->color('primary')
-                        ->icon('heroicon-s-check-circle')
-                        ->requiresConfirmation()
-                        ->visible(fn (User $user): bool => auth()->user()->can(UserPolicy::ADMIN, $user) && ! $user->isVerifiedAuthor()),
-
-                    Action::make('unverify_author')
-                        ->action(function (User $user) {
-                            UnVerifyAuthor::dispatchSync($user);
-
-                            Notification::make()
-                                ->title($user->name.'\'s threads have been deleted.')
-                                ->success()
-                                ->send();
-                        })
-                        ->openUrlInNewTab()
-                        ->color('danger')
-                        ->icon('heroicon-s-x-circle')
-                        ->requiresConfirmation()
-                        ->visible(fn (User $user): bool => auth()->user()->can(UserPolicy::ADMIN, $user) && $user->isVerifiedAuthor()),
-
                     Action::make('ban_author')
                         ->schema([
                             TextInput::make('reason')
@@ -178,6 +147,7 @@ class UsersTable
                         ->visible(fn (User $user): bool => auth()->user()->can(UserPolicy::DELETE, $user)),
 
                     DeleteAction::make()
+                        ->using(fn (User $user) => dispatch_sync(new DeleteUser($user)))
                         ->visible(fn (User $user): bool => auth()->user()->can(UserPolicy::DELETE, $user)),
                 ]),
             ])

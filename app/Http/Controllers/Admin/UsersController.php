@@ -30,7 +30,7 @@ class UsersController extends Controller
             $this->dispatchSync(new DeleteUserThreads($user));
         }
 
-        $this->success($user->name().' was banned!');
+        $this->success(e($user->name()).' was banned!');
 
         return redirect()->route('profile', $user->username());
     }
@@ -41,7 +41,7 @@ class UsersController extends Controller
 
         $this->dispatchSync(new UnbanUser($user));
 
-        $this->success($user->name().' was unbanned!');
+        $this->success(e($user->name()).' was unbanned!');
 
         return redirect()->route('profile', $user->username());
     }

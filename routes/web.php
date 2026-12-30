@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ArticlesController as AdminArticlesController;
 use App\Http\Controllers\Admin\UsersController as AdminUsersController;
+use App\Http\Controllers\Admin\XController;
 use App\Http\Controllers\Articles\ArticlesController;
 use App\Http\Controllers\Articles\AuthoredArticles;
 use App\Http\Controllers\Auth\ForgotPasswordController;
@@ -64,6 +65,8 @@ Route::post('email/resend', [VerificationController::class, 'resend'])->name('ve
 // Social authentication
 Route::get('login/github', [GitHubController::class, 'redirectToProvider'])->name('login.github');
 Route::get('auth/github', [GitHubController::class, 'handleProviderCallback']);
+Route::get('login/x', [XController::class, 'connect'])->name('login.x');
+Route::get('auth/x', [XController::class, 'callback'])->name('auth.x');
 
 // Users
 Route::redirect('/dashboard', '/user');

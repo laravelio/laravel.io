@@ -16,6 +16,7 @@
         <x-forms.inputs.input
             type="search"
             name="hero_image_search"
+            id="hero_image_search"
             wire:model.live.debounce.500ms="query"
             placeholder="Search landscape photos on Unsplash"
             autocomplete="off"
@@ -99,21 +100,9 @@
         @endforeach
     @endif
 
-    <div class="space-y-2">
-        @if ($isVerifiedAuthor)
-            <p class="text-sm text-gray-600">
-                Because you're a verified author, you're required to choose an <x-a href="https://unsplash.com/s/photos/hello?orientation=landscape" >Unsplash</x-a> image for your article.
-            </p>
-        @else
-            <p class="text-sm text-gray-600">
-                Optionally, add an <x-a href="https://unsplash.com/s/photos/hello?orientation=landscape">Unsplash</x-a> image.
-            </p>
-        @endif
-
-        <p class="text-sm text-gray-600">
-            Search and choose a landscape image from Unsplash. After saving your article, the image will be automatically fetched and displayed in the article. This might take a few minutes. If you want to change the image later, you can do so by editing the article before submitting it for approval.
-        </p>
-    </div>
+    <p class="text-sm text-gray-600">
+        Choose a landscape image from Unsplash. The image may take a few minutes to appear after you save.
+    </p>
 
     @if ($selectedImage)
         <div class="inline-block overflow-hidden rounded-md border border-gray-200 bg-white">

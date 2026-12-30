@@ -51,7 +51,9 @@ final class UnsplashClient
             throw new UnsplashRequestFailed;
         }
 
-        return $response->json();
+        $photo = $response->json();
+
+        return is_array($photo) ? $photo : [];
     }
 
     /**

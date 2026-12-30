@@ -6,6 +6,11 @@
     'selectedTags' => []
 ])
 
+@php
+    $author = $article?->author() ?? auth()->user();
+    $canPublishNow = ! $article?->isSubmitted() && $author->canPublishWithoutApprovalToday();
+@endphp
+
 <x-forms.form
     action="{{ route(...$route) }}"
     :method="$method"
@@ -25,11 +30,15 @@
             </x-info>
 
             <x-info class="mt-4">
-                Every article that gets approved will be shared with our 50.000 users and wil be tweeted out on our <x-a href="https://x.com/laravelio">X (Twitter) account</x-a> which has over 50,000 followers as well as our <x-a href="https://bsky.app/profile/laravel.io">Bluesky account</x-a>. Feel free to submit as many articles as you like. You can even cross-reference an article on your blog with the original url.
+                We share published articles on <x-a href="https://x.com/laravelio">X (Twitter)</x-a> and <x-a href="https://bsky.app/profile/laravel.io">Bluesky</x-a>. If you’ve already published your article on your blog, you can include the original URL below.
             </x-info>
 
             <x-info class="mt-4">
-                After submission for approval, articles are reviewed before being published. No notification of declined articles will be provided. Instead, we encourage to also cross-post articles on your own channel as well. <strong>After being published, you cannot edit your article anymore so please review it thoroughly before submitting for approval.</strong> Submitting the same article twice or posting spam will result in the banning of your account. We do not accept email requests for guest articles. Any such request will be ignored.
+                Once you have <strong>three published articles</strong>, you can publish without approval on your first two submissions each day. We review other submissions and only notify you if we accept them.
+            </x-info>
+
+            <x-info class="mt-4">
+                Submitting the same article twice or posting spam will result in the banning of your account. We do not accept email requests for guest articles. Any such request will be ignored.
             </x-info>
 
             <x-rules-banner />
@@ -50,7 +59,7 @@
 
             <div class="grow space-y-6">
                 <div class="space-y-1">
-                    <x-forms.label for="hero_image_id">Hero Image</x-forms.label>
+                    <x-forms.label for="hero_image_search">Unsplash image (required)</x-forms.label>
 
                     <livewire:article-hero-image-picker :article="$article" />
                 </div>
@@ -94,13 +103,20 @@
                 </div>
             </div>
 
-            <div class="md:flex md:items-center md:justify-between">
+            <div class="md:flex md:items-center md:justify-between gap-4">
                 <x-info>
-                    <span class="font-bold">Note:</span>
-                    You can't edit an article anymore after it's been published.
+                    @if ($canPublishNow)
+                        <strong>Publish now</strong> makes your article public immediately, without review.
+                    @elseif (! $article?->isSubmitted())
+                        @if ($author->canPublishWithoutApproval())
+                            You’ve reached today’s limit for publishing without approval.
+                        @endif
+                        <strong>This article needs approval before it goes live.</strong>
+                    @endif
+                    You can’t edit your article after publication.
                 </x-info>
 
-                <div class="flex justify-end items-center">
+                <div class="flex shrink-0 justify-end items-center">
                     <a href="{{ isset($article) ? route('articles.show', $article->slug()) : route('user.articles') }}" class="text-lio-700 mr-4">
                         Cancel
                     </a>
@@ -143,7 +159,7 @@
                                                 value="1"
                                                 class="block px-4 py-2 text-sm leading-5 text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus:outline-hidden focus:bg-gray-100 focus:text-gray-900 w-full text-left"
                                             >
-                                                Save and submit for approval
+                                                {{ $canPublishNow ? 'Publish now' : 'Submit for approval' }}
                                             </button>
                                         </div>
                                     </div>

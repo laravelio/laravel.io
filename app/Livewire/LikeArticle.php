@@ -14,7 +14,7 @@ final class LikeArticle extends Component
 
     public $isSidebar = true;
 
-    protected $listeners = ['likeToggled'];
+    protected $listeners = ['likeToggled' => '$refresh'];
 
     public function mount(Article $article): void
     {
@@ -34,10 +34,5 @@ final class LikeArticle extends Component
         }
 
         $this->dispatch('likeToggled');
-    }
-
-    public function likeToggled()
-    {
-        return $this->article;
     }
 }

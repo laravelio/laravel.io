@@ -7,7 +7,10 @@ use App\Models\Thread;
 use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\Testing\TestAction;
+use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 use function Pest\Livewire\livewire;
@@ -37,6 +40,44 @@ test('moderators can see the users overview', function () {
     $this->loginAsModerator();
 
     assertCanSeeTheUserOverview();
+});
+
+test('banned moderators cannot read submitted articles using an existing session', function () {
+    $moderator = $this->createUser(['type' => User::MODERATOR]);
+    $article = Article::factory()->create([
+        'title' => 'Private pending review article',
+        'submitted_at' => now(),
+    ]);
+
+    $this->withSession([Auth::guard('web')->getName() => $moderator->id()])
+        ->get('/admin/articles')
+        ->assertOk()
+        ->assertSee($article->title());
+    $moderatorSession = session()->all();
+
+    $this->loginAsAdmin(['username' => 'administrator', 'email' => 'admin@example.com']);
+    $this->put('/admin/users/'.$moderator->username().'/ban', [
+        'reason' => 'Staff access revoked',
+        'delete_threads' => false,
+    ])->assertRedirect();
+    expect($moderator->fresh()->isBanned())->toBeTrue();
+
+    $this->app['auth']->forgetGuards();
+    $this->withSession($moderatorSession)
+        ->get('/admin/articles')
+        ->assertForbidden()
+        ->assertDontSee($article->title());
+});
+
+test('banned moderators cannot sign in to the admin panel', function () {
+    $moderator = $this->createUser(['type' => User::MODERATOR, 'banned_at' => now()]);
+
+    livewire(Login::class)
+        ->fillForm(['email' => $moderator->emailAddress(), 'password' => 'password'])
+        ->call('authenticate')
+        ->assertHasFormErrors(['email']);
+
+    $this->assertGuest();
 });
 
 test('admins can ban a user', function () {
@@ -130,6 +171,37 @@ test('admins can delete a user', function () {
     $this->assertDatabaseMissing('threads', ['author_id' => $user->id()]);
     $this->assertDatabaseMissing('replies', ['replyable_id' => $thread->id()]);
     $this->assertDatabaseMissing('replies', ['author_id' => $user->id()]);
+});
+
+test('deleting a user from the admin removes their uploaded profile images', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-pictures/avatar.jpg', 'avatar');
+    Storage::disk('public')->put('profile-hero-images/hero.jpg', 'hero');
+
+    $user = User::factory()->create([
+        'profile_picture_path' => 'profile-pictures/avatar.jpg',
+        'hero_image_path' => 'profile-hero-images/hero.jpg',
+    ]);
+
+    $this->loginAsAdmin();
+
+    livewire(ListUsers::class)
+        ->callAction(TestAction::make('delete')->table($user));
+
+    $this->assertDatabaseMissing('users', ['id' => $user->id()]);
+    Storage::disk('public')->assertMissing('profile-pictures/avatar.jpg');
+    Storage::disk('public')->assertMissing('profile-hero-images/hero.jpg');
+});
+
+test('the users overview shows uploaded profile pictures', function () {
+    Storage::fake('public', ['url' => 'https://cdn.laravel.io']);
+
+    $user = User::factory()->create(['profile_picture_path' => 'profile-pictures/avatar.jpg']);
+
+    $this->loginAsAdmin();
+
+    livewire(ListUsers::class)
+        ->assertSee(Storage::disk('public')->url('profile-pictures/avatar.jpg'), false);
 });
 
 test('admins cannot delete other admins', function () {
@@ -378,10 +450,15 @@ function assertCanSeeTheUserOverview()
 
 function assertCanBanUsers()
 {
-    $user = User::factory()->create(['name' => 'Freek Murze']);
+    $user = User::factory()->create(['name' => 'Freek <img src=x onerror="alert(1)"> & Murze']);
 
-    test()->put('/admin/users/'.$user->username().'/ban', ['reason' => 'A good reason', 'delete_threads' => false])
+    $response = test()->put('/admin/users/'.$user->username().'/ban', ['reason' => 'A good reason', 'delete_threads' => false])
         ->assertRedirect('/user/'.$user->username());
+
+    test()->followRedirects($response)
+        ->assertOk()
+        ->assertSee($user->name().' was banned!')
+        ->assertDontSee($user->name(), false);
 
     test()->assertDatabaseMissing('users', ['id' => $user->id(), 'banned_at' => null]);
     test()->assertDatabaseHas('users', ['id' => $user->id(), 'banned_reason' => 'A good reason']);
@@ -401,10 +478,15 @@ function assertCanBanUsersAndDeleteThreads()
 
 function assertCanUnbanUsers()
 {
-    $user = User::factory()->create(['name' => 'Freek Murze', 'banned_at' => Carbon::now()]);
+    $user = User::factory()->create(['name' => 'Freek <img src=x onerror="alert(1)"> & Murze', 'banned_at' => Carbon::now()]);
 
-    test()->put('/admin/users/'.$user->username().'/unban')
+    $response = test()->put('/admin/users/'.$user->username().'/unban')
         ->assertRedirect('/user/'.$user->username());
+
+    test()->followRedirects($response)
+        ->assertOk()
+        ->assertSee($user->name().' was unbanned!')
+        ->assertDontSee($user->name(), false);
 
     test()->assertDatabaseHas('users', ['id' => $user->id(), 'banned_at' => null, 'banned_reason' => null]);
 }

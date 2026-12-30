@@ -3,9 +3,11 @@
 use App\Models\User;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -40,6 +42,144 @@ test('users can update their profile', function () {
         ->assertSee('My bio');
 });
 
+test('users can update their profile hero image', function () {
+    Storage::fake('public');
+
+    $user = $this->login();
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'hero_image' => UploadedFile::fake()->image('hero.jpg', 1600, 400),
+        ]))
+        ->assertRedirect('/settings');
+
+    $heroImagePath = $user->fresh()->heroImagePath();
+
+    expect(str_starts_with($heroImagePath, 'profile-hero-images/'))->toBeTrue();
+    Storage::disk('public')->assertExists($heroImagePath);
+});
+
+test('users can replace their profile hero image', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-hero-images/old.jpg', 'old image');
+
+    $user = $this->login(['hero_image_path' => 'profile-hero-images/old.jpg']);
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'hero_image' => UploadedFile::fake()->image('hero.jpg', 1600, 400),
+        ]))
+        ->assertRedirect('/settings');
+
+    $heroImagePath = $user->fresh()->heroImagePath();
+
+    expect($heroImagePath)->not->toBe('profile-hero-images/old.jpg');
+    Storage::disk('public')->assertMissing('profile-hero-images/old.jpg');
+    Storage::disk('public')->assertExists($heroImagePath);
+});
+
+test('users can remove their profile hero image', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-hero-images/old.jpg', 'old image');
+
+    $user = $this->login(['hero_image_path' => 'profile-hero-images/old.jpg']);
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'delete_hero_image' => '1',
+        ]))
+        ->assertRedirect('/settings');
+
+    expect($user->fresh()->heroImagePath())->toBeNull();
+    Storage::disk('public')->assertMissing('profile-hero-images/old.jpg');
+});
+
+test('profile hero image must be an image', function () {
+    $user = $this->login();
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'hero_image' => UploadedFile::fake()->create('hero.txt', 1, 'text/plain'),
+        ]))
+        ->assertInvalid(['hero_image']);
+});
+
+test('users can upload a profile picture', function () {
+    Storage::fake('public');
+
+    $user = $this->login();
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'profile_picture' => UploadedFile::fake()->image('avatar.jpg', 400, 400),
+        ]))
+        ->assertRedirect('/settings');
+
+    $profilePicturePath = $user->fresh()->profilePicturePath();
+
+    expect(str_starts_with($profilePicturePath, 'profile-pictures/'))->toBeTrue();
+    Storage::disk('public')->assertExists($profilePicturePath);
+});
+
+test('users can replace their profile picture', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-pictures/old.jpg', 'old image');
+
+    $user = $this->login(['profile_picture_path' => 'profile-pictures/old.jpg']);
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'profile_picture' => UploadedFile::fake()->image('avatar.jpg', 400, 400),
+        ]))
+        ->assertRedirect('/settings');
+
+    $profilePicturePath = $user->fresh()->profilePicturePath();
+
+    expect($profilePicturePath)->not->toBe('profile-pictures/old.jpg');
+    Storage::disk('public')->assertMissing('profile-pictures/old.jpg');
+    Storage::disk('public')->assertExists($profilePicturePath);
+});
+
+test('users can remove their profile picture', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-pictures/old.jpg', 'old image');
+
+    $user = $this->login(['profile_picture_path' => 'profile-pictures/old.jpg']);
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'delete_profile_picture' => '1',
+        ]))
+        ->assertRedirect('/settings');
+
+    expect($user->fresh()->profilePicturePath())->toBeNull();
+    Storage::disk('public')->assertMissing('profile-pictures/old.jpg');
+});
+
+test('updating the profile without a new picture keeps the current one', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-pictures/current.jpg', 'current image');
+
+    $user = $this->login(['profile_picture_path' => 'profile-pictures/current.jpg']);
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, ['bio' => 'Updated bio']))
+        ->assertRedirect('/settings');
+
+    expect($user->fresh()->profilePicturePath())->toBe('profile-pictures/current.jpg');
+    Storage::disk('public')->assertExists('profile-pictures/current.jpg');
+});
+
+test('profile picture must be an image', function () {
+    $user = $this->login();
+
+    $this->actingAs($user)
+        ->put('/settings', profilePayload($user, [
+            'profile_picture' => UploadedFile::fake()->create('avatar.txt', 1, 'text/plain'),
+        ]))
+        ->assertInvalid(['profile_picture']);
+});
+
 test('users cannot choose duplicate usernames or email addresses', function () {
     $this->createUser(['email' => 'freek@example.com', 'username' => 'freekmurze']);
 
@@ -67,6 +207,23 @@ test('users can delete their account', function () {
         ->assertRedirect('/');
 
     $this->assertDatabaseMissing('users', ['name' => 'Freek Murze']);
+});
+
+test('deleting an account removes uploaded profile images', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('profile-pictures/avatar.jpg', 'avatar');
+    Storage::disk('public')->put('profile-hero-images/hero.jpg', 'hero');
+
+    $this->login([
+        'profile_picture_path' => 'profile-pictures/avatar.jpg',
+        'hero_image_path' => 'profile-hero-images/hero.jpg',
+    ]);
+
+    $this->delete('/settings')
+        ->assertRedirect('/');
+
+    Storage::disk('public')->assertMissing('profile-pictures/avatar.jpg');
+    Storage::disk('public')->assertMissing('profile-hero-images/hero.jpg');
 });
 
 test('users cannot delete their account', function () {
@@ -275,6 +432,19 @@ test('a user cannot delete another user\'s API token', function () {
 });
 
 // Helpers
+function profilePayload(User $user, array $attributes = []): array
+{
+    return array_merge([
+        'name' => $user->name(),
+        'email' => $user->emailAddress(),
+        'username' => $user->username(),
+        'twitter' => $user->twitter(),
+        'bluesky' => $user->bluesky(),
+        'website' => $user->website(),
+        'bio' => $user->bio(),
+    ], $attributes);
+}
+
 function assertPasswordWasHashedAndSaved(): void
 {
     expect(Hash::check('QFq^$cz#P@MZa5z7', Auth::user()->getAuthPassword()))->toBeTrue();

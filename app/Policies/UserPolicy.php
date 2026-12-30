@@ -16,7 +16,7 @@ final class UserPolicy
 
     public function admin(User $user): bool
     {
-        return $user->isAdmin() || $user->isModerator();
+        return ! $user->isBanned() && ($user->isAdmin() || $user->isModerator());
     }
 
     public function ban(User $user, User $subject): bool

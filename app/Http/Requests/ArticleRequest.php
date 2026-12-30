@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Models\User;
 use App\Rules\HttpImageRule;
 use Illuminate\Http\Concerns\InteractsWithInput;
-use Illuminate\Validation\Rules\RequiredIf;
 
 class ArticleRequest extends Request
 {
@@ -15,7 +14,7 @@ class ArticleRequest extends Request
     {
         return [
             'title' => ['required', 'max:100'],
-            'hero_image_id' => ['nullable', new RequiredIf(auth()->user()->isVerifiedAuthor())],
+            'hero_image_id' => ['required', 'string', 'max:20'],
             'body' => ['required', new HttpImageRule],
             'tags' => 'array|nullable',
             'tags.*' => 'exists:tags,id',
@@ -28,6 +27,7 @@ class ArticleRequest extends Request
     {
         return [
             'title.max' => 'The :attribute must not be greater than :max characters.',
+            'hero_image_id.required' => 'Choose an Unsplash image.',
         ];
     }
 
@@ -61,7 +61,7 @@ class ArticleRequest extends Request
         return $this->boolean('submitted');
     }
 
-    public function heroImageId(): ?string
+    public function heroImageId(): string
     {
         return $this->get('hero_image_id');
     }

@@ -32,8 +32,6 @@ final class ArticleHeroImagePicker extends Component
 
     public bool $hasSearched = false;
 
-    public bool $isVerifiedAuthor = false;
-
     public int $page = 1;
 
     public int $totalPages = 1;
@@ -47,10 +45,6 @@ final class ArticleHeroImagePicker extends Component
 
     public function mount(?Article $article = null): void
     {
-        $author = $article?->exists ? $article->author() : auth()->user();
-
-        $this->isVerifiedAuthor = $author?->isVerifiedAuthor() ?? false;
-
         $this->selectedImageId = old('hero_image_id', $article?->hero_image_id);
 
         if ($article?->hero_image_id && $article?->hero_image_url) {

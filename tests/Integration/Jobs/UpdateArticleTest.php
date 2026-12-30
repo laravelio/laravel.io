@@ -1,6 +1,6 @@
 <?php
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Jobs\UpdateArticle;
 use App\Models\Article;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +33,7 @@ test('we can submit an existing article for approval', function () {
 
     $this->assertNotNull($article->submittedAt());
 
-    Event::assertDispatched(ArticleWasSubmittedForApproval::class);
+    Event::assertDispatched(ArticleWasSubmitted::class);
 });
 
 test('we cannot update the submission time when saving changes', function () {

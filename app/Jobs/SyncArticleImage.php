@@ -28,7 +28,6 @@ final class SyncArticleImage implements ShouldQueue
 
         try {
             $photo = $unsplash->findPhoto($this->article->hero_image_id);
-            $unsplash->downloadPhoto($photo['links']['download_location']);
         } catch (UnsplashRequestFailed) {
             $this->article->hero_image_id = null;
             $this->article->save();
@@ -36,9 +35,26 @@ final class SyncArticleImage implements ShouldQueue
             return;
         }
 
-        $this->article->hero_image_url = $photo['urls']['raw'];
-        $this->article->hero_image_author_name = $photo['user']['name'];
-        $this->article->hero_image_author_url = $photo['user']['links']['html'];
+        $downloadLocation = $photo['links']['download_location'] ?? null;
+        $imageUrl = $photo['urls']['raw'] ?? null;
+        $authorName = $photo['user']['name'] ?? null;
+        $authorUrl = $photo['user']['links']['html'] ?? null;
+
+        foreach ([$downloadLocation, $imageUrl, $authorName, $authorUrl] as $value) {
+            if (! is_string($value) || trim($value) === '') {
+                return;
+            }
+        }
+
+        try {
+            $unsplash->downloadPhoto($downloadLocation);
+        } catch (UnsplashRequestFailed $exception) {
+            report($exception);
+        }
+
+        $this->article->hero_image_url = $imageUrl;
+        $this->article->hero_image_author_name = $authorName;
+        $this->article->hero_image_author_url = $authorUrl;
         $this->article->save();
     }
 }

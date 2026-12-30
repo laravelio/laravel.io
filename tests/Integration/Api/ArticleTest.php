@@ -1,6 +1,7 @@
 <?php
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
+use App\Jobs\SyncArticleImage;
 use App\Models\Article;
 use Database\Factories\ArticleFactory;
 use Database\Factories\TagFactory;
@@ -10,6 +11,8 @@ use Tests\CreatesUsers;
 use Tests\TestCase;
 
 uses(TestCase::class, CreatesUsers::class, RefreshDatabase::class);
+
+beforeEach(fn () => Bus::fake(SyncArticleImage::class));
 
 it('can store an article over the API', function (array $body, array $response) {
     Event::fake();
@@ -24,6 +27,7 @@ it('can store an article over the API', function (array $body, array $response) 
         'body' => '# Hello World',
         'tags' => [$tag->getKey()],
         'original_url' => 'https://laravel.com/docs/master/sanctum',
+        'hero_image_id' => 'NoiJZhDF4Es',
         'submitted' => false,
     ], $body))->assertJson(['data' => array_merge([
         'url' => route('articles.show', Article::query()->first()->slug()),
@@ -49,9 +53,9 @@ it('can store an article over the API', function (array $body, array $response) 
     expect(Article::query()->count())->toBe(1);
 
     if ($body['submitted'] ?? false) {
-        Event::assertDispatched(ArticleWasSubmittedForApproval::class);
+        Event::assertDispatched(ArticleWasSubmitted::class);
     } else {
-        Event::assertNotDispatched(ArticleWasSubmittedForApproval::class);
+        Event::assertNotDispatched(ArticleWasSubmitted::class);
     }
 })->with('article API responses');
 
@@ -70,6 +74,7 @@ it('can update an article over the API', function (array $body, array $response)
         'body' => '# Hello World',
         'tags' => [$tag->getKey()],
         'original_url' => 'https://laravel.com/docs/master/sanctum',
+        'hero_image_id' => 'NoiJZhDF4Es',
         'submitted' => false,
     ], $body))->assertJson(['data' => array_merge([
         'url' => route('articles.show', Article::query()->first()->slug()),
@@ -95,9 +100,9 @@ it('can update an article over the API', function (array $body, array $response)
     expect(Article::query()->count())->toBe(1);
 
     if ($body['submitted'] ?? false) {
-        Event::assertDispatched(ArticleWasSubmittedForApproval::class);
+        Event::assertDispatched(ArticleWasSubmitted::class);
     } else {
-        Event::assertNotDispatched(ArticleWasSubmittedForApproval::class);
+        Event::assertNotDispatched(ArticleWasSubmitted::class);
     }
 })->with('article API responses');
 
@@ -132,6 +137,7 @@ it('does not allow a user to update another user\'s article', function () {
     $this->putJson(route('api.articles.update', $article->slug()), [
         'title' => 'Integrating with an API',
         'body' => '# Hello World',
+        'hero_image_id' => 'NoiJZhDF4Es',
         'submitted' => false,
     ])->assertForbidden();
 });
