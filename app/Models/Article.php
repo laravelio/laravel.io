@@ -51,6 +51,7 @@ final class Article extends Model implements Feedable
         'is_pinned',
         'view_count',
         'tweet_id',
+        'tweeted_at',
         'submitted_at',
         'approved_at',
         'declined_at',
@@ -78,6 +79,7 @@ final class Article extends Model implements Feedable
             'submitted_at' => 'datetime',
             'approved_at' => 'datetime',
             'shared_at' => 'datetime',
+            'tweeted_at' => 'datetime',
             'is_pinned' => 'boolean',
             'is_sponsored' => 'boolean',
         ];
