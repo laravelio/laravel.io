@@ -159,12 +159,6 @@
                                                         {{ $author->username() }}
                                                     </span>
                                                 </a>
-
-                                                @if ($author->isVerifiedAuthor())
-                                                    <span title="This is a verified author">
-                                                        @svg('heroicon-s-check-badge', 'w-5 h-5 text-lio-500')
-                                                    </span>
-                                                @endif
                                             </span>
 
                                             <span class="text-gray-700">

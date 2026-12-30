@@ -26,12 +26,6 @@
                             <a href="{{ route('profile', $article->author()->username()) }}" class="hover:underline">
                                 <span class="text-gray-900 font-semibold">{{ $article->author()->username() }}</span>
                             </a>
-
-                            @if ($article->author()->isVerifiedAuthor())
-                                <span title="This is a verified author">
-                                    @svg('heroicon-s-check-badge', 'w-5 h-5 text-lio-500')
-                                </span>
-                            @endif
                         </div>
 
                         @if ($article->isApproved())

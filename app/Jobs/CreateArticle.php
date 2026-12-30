@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Http\Requests\ArticleRequest;
 use App\Models\Article;
 use App\Models\User;
@@ -53,7 +53,7 @@ final class CreateArticle
             'original_url' => $this->originalUrl,
             'slug' => $this->title,
             'submitted_at' => $this->shouldBeSubmitted ? now() : null,
-            'approved_at' => $this->canBeAutoApproved() ? now() : null,
+            'approved_at' => $this->shouldBeSubmitted && $this->author->canPublishWithoutApprovalToday() ? now() : null,
         ]);
         $article->authoredBy($this->author);
         $article->syncTags($this->tags);
@@ -62,13 +62,8 @@ final class CreateArticle
             SyncArticleImage::dispatch($article);
         }
 
-        if ($article->isAwaitingApproval()) {
-            event(new ArticleWasSubmittedForApproval($article));
+        if ($article->isSubmitted()) {
+            event(new ArticleWasSubmitted($article));
         }
-    }
-
-    private function canBeAutoApproved(): bool
-    {
-        return $this->shouldBeSubmitted && $this->author->canVerifiedAuthorPublishMoreArticlesToday();
     }
 }

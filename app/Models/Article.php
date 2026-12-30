@@ -201,11 +201,6 @@ final class Article extends Model implements Feedable
         return $this->isSubmitted() && $this->isNotApproved() && $this->isNotDeclined();
     }
 
-    public function isNotAwaitingApproval(): bool
-    {
-        return ! $this->isAwaitingApproval();
-    }
-
     public function readTime()
     {
         $minutes = round(str_word_count($this->body()) / 200);

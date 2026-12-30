@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Http\Requests\ArticleRequest;
 use App\Models\Article;
 
@@ -53,12 +53,10 @@ final class UpdateArticle
 
         if ($this->shouldUpdateSubmittedAt()) {
             $this->article->submitted_at = now();
-            $this->article->approved_at = $this->canBeAutoApproved() ? now() : null;
+            $this->article->approved_at = $this->article->author()->canPublishWithoutApprovalToday() ? now() : null;
             $this->article->save();
 
-            if ($this->article->isAwaitingApproval()) {
-                event(new ArticleWasSubmittedForApproval($this->article));
-            }
+            event(new ArticleWasSubmitted($this->article));
         }
 
         $this->article->syncTags($this->tags);
@@ -71,10 +69,5 @@ final class UpdateArticle
     private function shouldUpdateSubmittedAt(): bool
     {
         return $this->shouldBeSubmitted && $this->article->isNotSubmitted();
-    }
-
-    private function canBeAutoApproved(): bool
-    {
-        return $this->article->author()->canVerifiedAuthorPublishMoreArticlesToday();
     }
 }

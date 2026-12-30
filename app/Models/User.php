@@ -82,7 +82,6 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
     {
         return [
             'allowed_notifications' => 'array',
-            'author_verified_at' => 'datetime',
             'github_has_identicon' => 'boolean',
         ];
     }
@@ -397,26 +396,24 @@ final class User extends Authenticatable implements FilamentUser, MustVerifyEmai
         parent::delete();
     }
 
-    public function isVerifiedAuthor(): bool
+    public function canPublishWithoutApproval(): bool
     {
-        return ! is_null($this->author_verified_at) || $this->isAdmin();
+        return $this->isAdmin() || $this->articles()->published()->count() >= 3;
     }
 
-    public function canVerifiedAuthorPublishMoreArticlesToday(): bool
+    public function canPublishWithoutApprovalToday(): bool
     {
         if ($this->isAdmin()) {
             return true;
         }
 
-        if (! $this->isVerifiedAuthor()) {
+        if (! $this->canPublishWithoutApproval()) {
             return false;
         }
 
-        $publishedTodayCount = $this->articles()
+        return $this->articles()
             ->whereDate('submitted_at', today())
-            ->count();
-
-        return $publishedTodayCount < 2;
+            ->count() < 2;
     }
 
     public function countSolutions(): int

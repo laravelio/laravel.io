@@ -1,6 +1,6 @@
 <?php
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Jobs\CreateArticle;
 use App\Jobs\UpdateArticle;
 use App\Models\Article;
@@ -59,7 +59,7 @@ test('failed AI reviews fall back to human review', function (string $failure) {
     })->preventStrayClassifications();
     $article = Article::factory()->create(['submitted_at' => now()]);
 
-    event(new ArticleWasSubmittedForApproval($article));
+    event(new ArticleWasSubmitted($article));
 
     expect($article->fresh()->isAwaitingApproval())->toBeTrue()
         ->and($article->fresh()->isPublished())->toBeFalse();
@@ -85,7 +85,7 @@ test('the reviewer receives the full submission and only published nonsponsored 
         'submitted_at' => now(),
     ]);
 
-    event(new ArticleWasSubmittedForApproval($article));
+    event(new ArticleWasSubmitted($article));
 
     Classification::assertClassified(fn (ClassificationPrompt $prompt) => $prompt->state === [
         'title' => $article->title(),
@@ -94,28 +94,28 @@ test('the reviewer receives the full submission and only published nonsponsored 
     ]);
 });
 
-test('drafts and articles no longer awaiting approval are not reviewed or announced', function (string $state) {
+test('drafts and declined articles are not reviewed or announced', function (string $state) {
     Notification::fake();
     $article = Article::factory()->create(match ($state) {
         'draft' => [],
-        'approved' => ['submitted_at' => now(), 'approved_at' => now()],
         'declined' => ['submitted_at' => now(), 'declined_at' => now()],
     });
 
-    event(new ArticleWasSubmittedForApproval($article));
+    event(new ArticleWasSubmitted($article));
 
     Classification::assertNothingClassified();
     Notification::assertNothingSent();
-})->with(['draft', 'approved', 'declined']);
+})->with(['draft', 'declined']);
 
-test('saving drafts and verified author publishing keep their existing flows', function (bool $verified) {
+test('immediately published articles are announced without review', function () {
     Notification::fake();
-    $author = $this->createUser(['author_verified_at' => $verified ? now() : null]);
+    $author = $this->createUser();
+    Article::factory()->count(3)->approved()->create(['author_id' => $author->id(), 'submitted_at' => today()->subDay()]);
     $uuid = Str::uuid();
 
-    $this->dispatch(new CreateArticle($uuid, 'Title', 'Body', $author, $verified));
+    $this->dispatch(new CreateArticle($uuid, 'Title', 'Body', $author, true));
 
     Classification::assertNothingClassified();
-    expect(Article::findByUuidOrFail($uuid)->isPublished())->toBe($verified);
-    Notification::assertNothingSent();
-})->with([true, false]);
+    expect(Article::findByUuidOrFail($uuid)->isPublished())->toBeTrue();
+    Notification::assertSentOnDemand(ArticleSubmitted::class);
+});

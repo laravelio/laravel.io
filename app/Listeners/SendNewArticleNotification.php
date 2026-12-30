@@ -2,7 +2,7 @@
 
 namespace App\Listeners;
 
-use App\Events\ArticleWasSubmittedForApproval;
+use App\Events\ArticleWasSubmitted;
 use App\Notifications\ArticleSubmitted;
 use App\Services\ReviewArticle;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -11,12 +11,18 @@ final class SendNewArticleNotification
 {
     public function __construct(private AnonymousNotifiable $notifiable, private ReviewArticle $reviewer) {}
 
-    public function handle(ArticleWasSubmittedForApproval $event): void
+    public function handle(ArticleWasSubmitted $event): void
     {
-        if ($event->article->isNotAwaitingApproval() || ! $this->reviewer->allowsManualReview($event->article)) {
+        $article = $event->article;
+
+        if ($article->isNotSubmitted() || $article->isDeclined()) {
             return;
         }
 
-        $this->notifiable->notify(new ArticleSubmitted($event->article));
+        if ($article->isAwaitingApproval() && ! $this->reviewer->allowsManualReview($article)) {
+            return;
+        }
+
+        $this->notifiable->notify(new ArticleSubmitted($article));
     }
 }

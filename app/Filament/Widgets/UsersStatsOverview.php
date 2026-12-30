@@ -28,12 +28,6 @@ class UsersStatsOverview extends BaseWidget
             fn () => User::query()->where('created_at', '>=', now()->subDays($window))->count(),
         );
 
-        $verified = cache()->remember(
-            'widgets:users:verified',
-            now()->addSeconds($cacheTtlSeconds),
-            fn () => User::query()->whereNotNull('author_verified_at')->count(),
-        );
-
         return [
             Stat::make('Users', number_format($total))
                 ->description('Total registered')
@@ -43,11 +37,6 @@ class UsersStatsOverview extends BaseWidget
                 ->description("Joined in last {$window} days")
                 ->color('info')
                 ->icon('heroicon-o-user-plus'),
-
-            Stat::make('Verified Authors', number_format($verified))
-                ->description('Users verified as authors')
-                ->color('success')
-                ->icon('heroicon-o-check'),
         ];
     }
 }

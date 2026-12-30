@@ -75,12 +75,6 @@
                             <a href="{{ route('profile', $article->author()->username()) }}" class="hover:underline">
                                 <span>{{ $article->author()->name() }}</span>
                             </a>
-
-                            @if ($article->author()->isVerifiedAuthor())
-                                <span title="This is a verified author">
-                                    @svg('heroicon-o-check-badge', 'w-5 h-5 text-white')
-                                </span>
-                            @endif
                         </div>
 
                         <div class="flex items-center gap-x-6">
@@ -159,12 +153,6 @@
                                         <a href="{{ route('profile', $article->author()->username()) }}" class="hover:underline">
                                             {{ $article->author()->username() }} ({{ $article->author()->name() }})
                                         </a>
-
-                                        @if ($article->author()->isVerifiedAuthor())
-                                            <span title="This is a verified author">
-                                                @svg('heroicon-s-check-badge', 'w-6 h-6 text-lio-500')
-                                            </span>
-                                        @endif
                                     </span>
 
                                     <span class="text-lg text-gray-700 font-medium">
