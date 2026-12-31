@@ -59,13 +59,9 @@
 
             <div class="grow space-y-6">
                 <div class="space-y-1">
-                    <x-forms.label for="hero_image_id">Unsplash image ID (required)</x-forms.label>
+                    <x-forms.label for="hero_image_search">Unsplash image (required)</x-forms.label>
 
-                    <x-forms.inputs.input name="hero_image_id" id="hero_image_id" :value="$article?->hero_image_id" required maxlength="20" placeholder="NoiJZhDF4Es" />
-
-                    <p class="mt-2 text-sm text-gray-600">
-                        Choose a <x-a href="https://unsplash.com/s/photos/hello?orientation=landscape">landscape image on Unsplash</x-a> and enter just the ID at the end of its URL. For example, for <code>…/photos/…-NoiJZhDF4Es</code>, enter <code>NoiJZhDF4Es</code>. The image may take a few minutes to appear after you save.
-                    </p>
+                    <livewire:article-hero-image-picker :article="$article" />
                 </div>
             </div>
 

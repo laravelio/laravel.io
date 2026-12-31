@@ -2,13 +2,14 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\UnsplashRequestFailed;
 use App\Models\Article;
+use App\UnsplashClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 
 final class SyncArticleImage implements ShouldQueue
 {
@@ -19,55 +20,41 @@ final class SyncArticleImage implements ShouldQueue
         //
     }
 
-    public function handle(): void
+    public function handle(UnsplashClient $unsplash): void
     {
-        $imageData = $this->fetchUnsplashImageDataFromId($this->article);
+        if (! $this->article->hero_image_id) {
+            return;
+        }
 
-        if (! is_null($imageData)) {
-            $this->article->hero_image_url = $imageData['image_url'];
-            $this->article->hero_image_author_name = $imageData['author_name'];
-            $this->article->hero_image_author_url = $imageData['author_url'];
+        try {
+            $photo = $unsplash->findPhoto($this->article->hero_image_id);
+        } catch (UnsplashRequestFailed) {
+            $this->article->hero_image_id = null;
             $this->article->save();
-        }
-    }
 
-    protected function fetchUnsplashImageDataFromId(Article $article): ?array
-    {
-        if (! $article->hero_image_id) {
-            return null;
+            return;
         }
 
-        $response = Http::retry(3, 100, throw: false)
-            ->withToken(config('services.unsplash.access_key'), 'Client-ID')
-            ->get("https://api.unsplash.com/photos/{$article->hero_image_id}");
-
-        if ($response->failed()) {
-            $article->hero_image_id = null;
-            $article->save();
-
-            return null;
-        }
-
-        $downloadLocation = $response->json('links.download_location');
-        $imageUrl = $response->json('urls.raw');
-        $authorName = $response->json('user.name');
-        $authorUrl = $response->json('user.links.html');
+        $downloadLocation = $photo['links']['download_location'] ?? null;
+        $imageUrl = $photo['urls']['raw'] ?? null;
+        $authorName = $photo['user']['name'] ?? null;
+        $authorUrl = $photo['user']['links']['html'] ?? null;
 
         foreach ([$downloadLocation, $imageUrl, $authorName, $authorUrl] as $value) {
             if (! is_string($value) || trim($value) === '') {
-                return null;
+                return;
             }
         }
 
-        // Trigger as Unsplash download...
-        Http::retry(3, 100, throw: false)
-            ->withToken(config('services.unsplash.access_key'), 'Client-ID')
-            ->get($downloadLocation);
+        try {
+            $unsplash->downloadPhoto($downloadLocation);
+        } catch (UnsplashRequestFailed $exception) {
+            report($exception);
+        }
 
-        return [
-            'image_url' => $imageUrl,
-            'author_name' => $authorName,
-            'author_url' => $authorUrl,
-        ];
+        $this->article->hero_image_url = $imageUrl;
+        $this->article->hero_image_author_name = $authorName;
+        $this->article->hero_image_author_url = $authorUrl;
+        $this->article->save();
     }
 }

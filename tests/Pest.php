@@ -44,3 +44,8 @@ use Illuminate\Support\Facades\Http;
 */
 
 /** @link https://pestphp.com/docs/helpers */
+
+function jsonFixture(string $path): array
+{
+    return json_decode(file_get_contents(fixture($path)), true);
+}

@@ -27,7 +27,7 @@ class ArticleRequest extends Request
     {
         return [
             'title.max' => 'The :attribute must not be greater than :max characters.',
-            'hero_image_id.required' => 'Enter an Unsplash image ID.',
+            'hero_image_id.required' => 'Choose an Unsplash image.',
         ];
     }
 
