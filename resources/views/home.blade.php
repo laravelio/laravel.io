@@ -52,14 +52,6 @@
     </section>
     <!-- /Head section -->
 
-    <!-- Banner ad -->
-    <section class="container mx-auto mt-12 lg:mt-24 lg:px-16">
-        <div class="px-4 lg:px-10">
-            @include('layouts._ads._footer')
-        </div>
-    </section>
-    <!-- /Banner ad -->
-
     <!-- Popular articles -->
     <section class="mt-12 container mx-auto px-4 lg:mt-24 lg:px-16">
         <div class="flex flex-col items-center mb-8 lg:flex-row lg:mb-16">

@@ -52,8 +52,6 @@
                 </div>
 
                 <div class="pt-2 lg:hidden">
-                    @include('layouts._ads._forum_sidebar')
-
                     <div class="flex justify-center mt-6">
                         <x-buttons.dark-cta>
                             <x-heroicon-s-rss class="w-6 h-6 mr-2" />
@@ -113,11 +111,7 @@
             </div>
 
             <div class="lg:w-1/4">
-                <div class="hidden lg:block">
-                    @include('layouts._ads._forum_sidebar')
-                </div>
-
-                <div class="bg-white shadow-sm rounded-md mt-6">
+                <div class="bg-white shadow-sm rounded-md mt-6 lg:mt-0">
                     <h3 class="text-xl font-semibold px-5 pt-5">
                         Thanks to our community
                     </h3>

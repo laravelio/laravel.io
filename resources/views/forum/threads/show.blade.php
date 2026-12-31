@@ -121,12 +121,8 @@
             @endcan
         </div>
 
-        <div class="w-full lg:w-1/4">
-            @include('layouts._ads._forum_sidebar')
-
-            <div class="mt-6">
-                <x-users.profile-block :user="$thread->author()" />
-            </div>
+        <div class="w-full mt-6 lg:w-1/4 lg:mt-0">
+            <x-users.profile-block :user="$thread->author()" />
 
             @auth
                 <div class="mt-6">
