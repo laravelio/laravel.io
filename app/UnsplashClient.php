@@ -21,7 +21,7 @@ final class UnsplashClient
     }
 
     /**
-     * @throws \App\Exceptions\UnsplashRequestFailed
+     * @throws UnsplashRequestFailed
      */
     public function searchPhotos(string $query, int $page = 1): array
     {
@@ -41,7 +41,7 @@ final class UnsplashClient
     }
 
     /**
-     * @throws \App\Exceptions\UnsplashRequestFailed
+     * @throws UnsplashRequestFailed
      */
     public function findPhoto(string $id): array
     {
@@ -57,7 +57,7 @@ final class UnsplashClient
     }
 
     /**
-     * @throws \App\Exceptions\UnsplashRequestFailed
+     * @throws UnsplashRequestFailed
      */
     public function downloadPhoto(string $location): void
     {
