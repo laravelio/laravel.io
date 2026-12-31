@@ -120,7 +120,7 @@ test('it caches unsplash searches', function () {
     Http::assertSentCount(1);
 });
 
-test('it shows an error when unsplash cannot be reached', function () {
+test('it shows an error when unsplash cannot be reached', function (bool $connectionFailed) {
     Cache::shouldReceive('get')
         ->once()
         ->with(unsplashSearchCacheKey('coffee', 1))
@@ -128,7 +128,7 @@ test('it shows an error when unsplash cannot be reached', function () {
     Cache::shouldReceive('put')->never();
 
     Http::fake([
-        'api.unsplash.com/search/photos*' => Http::response([], 500),
+        'api.unsplash.com/search/photos*' => $connectionFailed ? Http::failedConnection() : Http::response([], 500),
     ]);
 
     Livewire::test(ArticleHeroImagePicker::class)
@@ -136,7 +136,7 @@ test('it shows an error when unsplash cannot be reached', function () {
         ->assertSet('isOpen', true)
         ->assertSet('hasSearched', true)
         ->assertSee('We could not load images from Unsplash. Please try again.');
-});
+})->with([false, true]);
 
 test('it selects an unsplash image', function () {
     Cache::shouldReceive('get')

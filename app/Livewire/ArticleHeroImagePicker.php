@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Exceptions\UnsplashRequestFailed;
 use App\Models\Article;
 use App\UnsplashClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -45,15 +46,37 @@ final class ArticleHeroImagePicker extends Component
 
     public function mount(?Article $article = null): void
     {
-        $this->selectedImageId = old('hero_image_id', $article?->hero_image_id);
+        $id = old('hero_image_id', $article?->hero_image_id);
 
-        if ($article?->hero_image_id && $article?->hero_image_url) {
+        if (! is_string($id) || ! preg_match('/^[a-zA-Z0-9_-]{1,20}$/D', $id)) {
+            return;
+        }
+
+        $this->selectedImageId = $id;
+
+        if ($id === $article?->hero_image_id) {
+            if (! $article->hero_image_url) {
+                return;
+            }
+
             $this->selectedImage = [
                 'id' => $article->hero_image_id,
                 'raw_url' => $article->hero_image_url,
                 'author_name' => $article->hero_image_author_name,
                 'author_url' => $article->hero_image_author_url,
             ];
+
+            return;
+        }
+
+        try {
+            $photo = $this->unsplash->findPhoto($id);
+        } catch (ConnectionException|UnsplashRequestFailed) {
+            return;
+        }
+
+        if (($photo['id'] ?? null) === $id && isset($photo['urls']['raw'], $photo['user']['name'], $photo['user']['links']['html'])) {
+            $this->selectedImage = $this->mapImage($photo);
         }
     }
 
@@ -88,7 +111,7 @@ final class ArticleHeroImagePicker extends Component
 
             $this->images = $this->mapImages($response);
             $this->totalPages = $response['total_pages'] ?? 1;
-        } catch (UnsplashRequestFailed) {
+        } catch (ConnectionException|UnsplashRequestFailed) {
             $this->images = [];
             $this->error = 'We could not load images from Unsplash. Please try again.';
         }
@@ -128,7 +151,7 @@ final class ArticleHeroImagePicker extends Component
             $this->images = [...$this->images, ...$this->mapImages($response)];
 
             Cache::put($cacheKey, $response, $this->cacheDuration());
-        } catch (UnsplashRequestFailed) {
+        } catch (ConnectionException|UnsplashRequestFailed) {
             $this->error = 'We could not load more images from Unsplash. Please try again.';
         } finally {
             $this->isLoadingMore = false;
@@ -216,14 +239,17 @@ final class ArticleHeroImagePicker extends Component
 
     private function mapImages(array $response): array
     {
-        return collect($response['results'] ?? [])
-            ->map(fn (array $image) => [
-                'id' => $image['id'],
-                'raw_url' => $image['urls']['raw'],
-                'thumb_url' => $image['urls']['thumb'],
-                'author_name' => $image['user']['name'],
-                'author_url' => $image['user']['links']['html'],
-            ])
-            ->all();
+        return array_map($this->mapImage(...), $response['results'] ?? []);
+    }
+
+    private function mapImage(array $image): array
+    {
+        return [
+            'id' => $image['id'],
+            'raw_url' => $image['urls']['raw'],
+            'thumb_url' => $image['urls']['thumb'] ?? null,
+            'author_name' => $image['user']['name'],
+            'author_url' => $image['user']['links']['html'],
+        ];
     }
 }

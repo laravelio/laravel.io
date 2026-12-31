@@ -18,7 +18,7 @@
             name="hero_image_search"
             id="hero_image_search"
             wire:model.live.debounce.500ms="query"
-            placeholder="Search landscape photos on Unsplash"
+            placeholder="Search photos on Unsplash"
             autocomplete="off"
             prefix-icon="heroicon-o-magnifying-glass"
             @input="open = $event.target.value.trim().length >= {{ $minimumQueryLength }}"
@@ -101,7 +101,7 @@
     @endif
 
     <p class="text-sm text-gray-600">
-        Choose a landscape image from Unsplash. The image may take a few minutes to appear after you save.
+        Choose an image from Unsplash. The image may take a few minutes to appear after you save.
     </p>
 
     @if ($selectedImage)
@@ -126,5 +126,7 @@
                 </button>
             </div>
         </div>
+    @elseif ($selectedImageId)
+        <p class="text-sm text-gray-600">Your image is still selected, but the preview is unavailable.</p>
     @endif
 </div>

@@ -11,6 +11,7 @@ use App\Notifications\ArticleSubmitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
 use Livewire\Livewire;
@@ -29,6 +30,28 @@ test('an Unsplash image ID is required for drafts and submissions', function (bo
     $this->post('/articles', $data)->assertSessionHasErrors('hero_image_id');
     $this->put('/articles/'.$draft->slug(), $data)->assertSessionHasErrors('hero_image_id');
 })->with([false, true]);
+
+test('the edit form restores the submitted image after validation fails', function (string $id) {
+    $draft = Article::factory()->create([
+        'author_id' => $this->login()->id(),
+        'hero_image_id' => 'original',
+        'hero_image_url' => 'https://images.unsplash.com/original',
+        'hero_image_author_name' => 'Original author',
+        'hero_image_author_url' => 'https://unsplash.com/@original',
+    ]);
+    Http::fake(['api.unsplash.com/photos/eOLpJytrbsQ' => Http::response(jsonFixture('Unsplash/photo.json'))]);
+
+    $url = '/articles/'.$draft->slug();
+    $this->from($url.'/edit')->put($url, ['hero_image_id' => $id])->assertSessionHasErrors('title');
+    $form = $this->get($url.'/edit')->assertOk()->assertDontSee('Original author')
+        ->assertSee('name="hero_image_id" value="'.$id.'"', false);
+
+    if ($id) {
+        $form->assertSee('Jeff Sheldon');
+    } else {
+        Http::assertNothingSent();
+    }
+})->with(['replacement' => ['eOLpJytrbsQ'], 'removed' => ['']]);
 
 test('three published articles unlock immediate publishing for new articles and drafts', function (int $published, bool $draft) {
     Notification::fake();
